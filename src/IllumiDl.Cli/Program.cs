@@ -5,6 +5,7 @@ using IllumiDl.Core.Catalog;
 using IllumiDl.Core.Download;
 using IllumiDl.Core.Extraction;
 using IllumiDl.Core.Naming;
+using IllumiDl.Web;
 
 namespace IllumiDl.Cli;
 
@@ -44,6 +45,7 @@ public static class Program
         root.Subcommands.Add(BuildDownloadCommand());
         root.Subcommands.Add(BuildNamesCommand());
         root.Subcommands.Add(BuildExtractCommand());
+        root.Subcommands.Add(BuildServeCommand());
 
         // A missing client.json is reported as one line, not as a stack trace; anything else still goes to the
         // default handler.
@@ -397,6 +399,81 @@ public static class Program
         });
 
         return command;
+    }
+
+    private static Command BuildServeCommand()
+    {
+        var portOption = new Option<int>("--port")
+        {
+            Description = "Port to listen on",
+            DefaultValueFactory = _ => 5180,
+        };
+        var offlineOption = new Option<bool>("--offline")
+        {
+            Description = "Show only files already in the raw mirror; never contact the CDN",
+        };
+        var lanOption = new Option<bool>("--lan")
+        {
+            Description = "Listen on every network interface instead of only this machine",
+        };
+        var openOption = new Option<bool>("--open") { Description = "Open the viewer in the default browser" };
+
+        var command = new Command("serve", "Browse the asset map, the mirror and the Spine models in a local web viewer");
+        command.Options.Add(portOption);
+        command.Options.Add(offlineOption);
+        command.Options.Add(lanOption);
+        command.Options.Add(openOption);
+
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            var workspace = WorkspaceFrom(parseResult);
+            if (!AssetMap.Exists(workspace.DataRoot))
+            {
+                Console.Error.WriteLine($"No asset map in {Path.GetFullPath(workspace.DataRoot)}. Run 'illumi-dl refresh' first.");
+                return 1;
+            }
+
+            var port = parseResult.GetValue(portOption);
+            var offline = parseResult.GetValue(offlineOption);
+            var options = new ViewerOptions(
+                workspace,
+                offline ? "" : AssetRootFrom(parseResult),
+                port,
+                offline,
+                parseResult.GetValue(lanOption));
+
+            var server = ViewerServer.RunAsync(options, Console.WriteLine, cancellationToken);
+            if (parseResult.GetValue(openOption))
+            {
+                OpenBrowser($"http://localhost:{port}/");
+            }
+
+            try
+            {
+                await server;
+            }
+            catch (IOException ex)
+            {
+                Console.Error.WriteLine($"Could not listen on port {port}: {ex.Message}");
+                return 1;
+            }
+
+            return 0;
+        });
+
+        return command;
+    }
+
+    private static void OpenBrowser(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            Console.WriteLine($"Open {url} in a browser.");
+        }
     }
 
     private static string Human(long bytes) => bytes switch

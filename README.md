@@ -18,7 +18,8 @@ Without it, every command that needs one of these reports that the file is missi
 
 ## Requirements
 
-- .NET 8 SDK
+- .NET 8 SDK or newer. The tool runs on a newer .NET runtime when 8.0 is not
+  installed.
 
 The CDN had no region lock when this was written; requests from a US host worked.
 
@@ -33,6 +34,7 @@ illumi-dl albums [--characters 1,14] [--refresh] [--delay ms]
 illumi-dl download [filters...] [--categories ...] [--webp] [--concurrency n] [--dry-run] [--retry-missing]
 illumi-dl names
 illumi-dl extract [filters...] [--categories ...] [--overwrite] [--concurrency n]
+illumi-dl serve [--port n] [--offline] [--lan] [--open]
 ```
 
 Run `refresh` first and after game updates. It only fetches the asset map chunks
@@ -117,8 +119,11 @@ stores it, nor the game token and session ids it gets while logged in. Logging
 out of the platform in the browser invalidates it.
 
 Results go to `data/card-hashes.json`, grouped by character: card, costume,
-evolution skin and whisper voice ids mapped to their hashes, nothing else. The file
-is saved after each character, so an interrupted run resumes where it stopped;
+evolution skin and whisper voice ids mapped to their hashes. Each raw album is also
+kept as `data/albums/<id>.json`. Albums carry the text the CDN lacks: card names,
+the character profile, story titles and voice titles, which `serve` shows in place
+of ids. They also record which cards and stories the account has unlocked. Both are
+saved after each character, so an interrupted run resumes where it stopped;
 `--refresh` reads recorded characters again. Requests go out one at a time, with
 `--delay` milliseconds (default 1000) between albums.
 
@@ -144,6 +149,50 @@ rarity, character id and sequence.
 ### extract
 
 Offline. Reads `output/raw/`, decrypts JSON and atlas files, and copies the rest.
+
+### serve
+
+Starts a local web viewer at `http://localhost:5180/` over the asset map and the
+raw mirror. It needs only `refresh` to have run: a file that is not in the mirror
+is fetched from the CDN the first time it is opened and saved to `output/raw/`, so
+`download` later skips it.
+
+- **Idols**: every character by unit, with their profile, produce and support
+  cards, stories grouped by chapter, character images, Spine models and voice lines.
+- **Card pages**: the card's name and title plate, its card and fes art side by
+  side, every Spine model for the card (stand, costume, chibi), card movies, voices
+  and the stories its voice lines belong to.
+- **Spine viewer**: animation, skin and speed selection, pan and zoom, background
+  choice, and a PNG export of the current frame. The game's skeletons are Spine
+  3.6, which the viewer renders with the official Spine 3.6 WebGL runtime.
+- **Story player**: plays a story script as the game stages it: backgrounds,
+  foregrounds and stills, Spine characters animated from the script, the text frame,
+  choices that follow their branches, and the background music, sound effects and
+  voices, with an auto mode. A transcript view lists the dialogue with a play button
+  for each voiced line.
+- **Business card**: builds the producer business card (名刺) from the game's card
+  art, title badges, fes grade medals, rank emblems and record icons. Each section
+  can be shown or hidden as on the game's card edit screen. Text uses the game's own
+  fonts (Humming and UD Kakugo, fetched from the CDN like any other asset), and the
+  layout matches the game's export pixel for pixel at 800×450. The result exports as
+  a 1136×640 PNG.
+- **Browse and search**: the full folder tree and substring search over every
+  path, with previews for images, audio, video, and decrypted JSON and atlas text.
+
+Card art that needs a card hash shows as "needs hash" until `albums` has recorded
+it. `--offline` serves only what is already mirrored and never contacts the CDN,
+so it runs without the CDN address; story scripts and other encrypted text still
+need the asset key from `client.json`.
+`--lan` listens on every network interface so other devices can open the viewer;
+there is no authentication, so use it only on a trusted network.
+
+Names, units, birthdays, card names and story titles come from the albums that
+`albums` saves. Without them the viewer falls back to names read from the story
+scripts, and shows ids elsewhere. Titles of a card's own story events and of title
+badges are not in the albums, so those still show as ids.
+
+The Spine runtime in `src/IllumiDl.Web/wwwroot/vendor/` is distributed under
+the [Spine Runtimes License](https://esotericsoftware.com/spine-runtimes-license).
 
 ## Output
 

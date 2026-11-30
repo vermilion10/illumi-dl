@@ -10,6 +10,14 @@ public sealed record DownloadOptions(
     bool RetryMissing = false,
     bool DryRun = false);
 
+public enum FetchOutcome
+{
+    Downloaded,
+    Skipped,
+    Missing,
+    Failed,
+}
+
 public sealed record DownloadStats(int Downloaded, int Skipped, int Missing, int Failed, long Bytes)
 {
     public int Done => Downloaded + Skipped + Missing + Failed;
@@ -44,9 +52,9 @@ public sealed class Downloader(DownloadOptions options, DownloadIndex index, Act
             {
                 switch (await FetchAsync(entry, token))
                 {
-                    case Outcome.Downloaded: Interlocked.Increment(ref _downloaded); break;
-                    case Outcome.Skipped: Interlocked.Increment(ref _skipped); break;
-                    case Outcome.Missing: Interlocked.Increment(ref _missing); break;
+                    case FetchOutcome.Downloaded: Interlocked.Increment(ref _downloaded); break;
+                    case FetchOutcome.Skipped: Interlocked.Increment(ref _skipped); break;
+                    case FetchOutcome.Missing: Interlocked.Increment(ref _missing); break;
                     default: Interlocked.Increment(ref _failed); break;
                 }
 
@@ -71,15 +79,11 @@ public sealed class Downloader(DownloadOptions options, DownloadIndex index, Act
         Volatile.Read(ref _failed),
         Interlocked.Read(ref _bytes));
 
-    private enum Outcome
-    {
-        Downloaded,
-        Skipped,
-        Missing,
-        Failed,
-    }
+    /// <summary> fetches one entry without saving the index; the caller decides when to <see cref="DownloadIndex.Save"/> </summary>
+    public Task<FetchOutcome> FetchOneAsync(AssetEntry entry, CancellationToken cancellationToken) =>
+        FetchAsync(entry, cancellationToken);
 
-    private async Task<Outcome> FetchAsync(AssetEntry entry, CancellationToken cancellationToken)
+    private async Task<FetchOutcome> FetchAsync(AssetEntry entry, CancellationToken cancellationToken)
     {
         var destination = Path.Combine(options.RawRoot, entry.Path.Replace('/', Path.DirectorySeparatorChar));
 
@@ -88,18 +92,18 @@ public sealed class Downloader(DownloadOptions options, DownloadIndex index, Act
             // A file recorded missing before its card hash was known gets one more try with the hash.
             if (record.Missing && (entry.CdnPath is null || record.Hashed))
             {
-                return Outcome.Missing;
+                return FetchOutcome.Missing;
             }
 
             if (File.Exists(destination) && new FileInfo(destination).Length == record.Size)
             {
-                return Outcome.Skipped;
+                return FetchOutcome.Skipped;
             }
         }
 
         if (options.DryRun)
         {
-            return Outcome.Downloaded;
+            return FetchOutcome.Downloaded;
         }
 
         var hashed = entry.CdnPath is not null;
@@ -121,7 +125,7 @@ public sealed class Downloader(DownloadOptions options, DownloadIndex index, Act
                 if (!response.IsSuccessStatusCode)
                 {
                     log($"  {(int)response.StatusCode} {entry.Path}");
-                    return Outcome.Failed;
+                    return FetchOutcome.Failed;
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -138,11 +142,11 @@ public sealed class Downloader(DownloadOptions options, DownloadIndex index, Act
                 File.Move(temporary, destination, overwrite: true);
                 index.Record(entry.Path, new IndexRecord { Version = entry.Version, Size = size, Hashed = hashed });
                 Interlocked.Add(ref _bytes, size);
-                return Outcome.Downloaded;
+                return FetchOutcome.Downloaded;
             }
 
             index.Record(entry.Path, new IndexRecord { Version = entry.Version, Missing = true, Hashed = hashed });
-            return Outcome.Missing;
+            return FetchOutcome.Missing;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -151,7 +155,7 @@ public sealed class Downloader(DownloadOptions options, DownloadIndex index, Act
         catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
         {
             log($"  error {entry.Path}: {ex.Message}");
-            return Outcome.Failed;
+            return FetchOutcome.Failed;
         }
     }
 }

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>illumi-dl viewer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("theme")
+      ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  </script>
+  <script src="vendor/spine-webgl.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">illumi-dl</a>
+    <nav>
+      <a href="#/" data-nav="home">Idols</a>
+      <a href="#/browse/json" data-nav="stories">Stories</a>
+      <a href="#/business-card" data-nav="business-card">Business card</a>
+      <a href="#/browse/" data-nav="browse">Browse</a>
+    </nav>
+    <form class="search" id="search-form" role="search">
+      <input id="search-input" type="search" placeholder="Search paths, e.g. 1040010010 or bgm" aria-label="Search asset paths">
+    </form>
+    <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch light or dark theme">◐</button>
+  </header>
+  <main id="view" tabindex="-1"></main>
+
+  <dialog id="preview" aria-label="File preview">
+    <div class="preview-head">
+      <code id="preview-path"></code>
+      <div class="preview-actions">
+        <a id="preview-download" class="button" download>Save</a>
+        <button class="button" id="preview-close" type="button">Close</button>
+      </div>
+    </div>
+    <div id="preview-body"></div>
+  </dialog>
+
+  <audio id="player" preload="none"></audio>
+</body>
+</html>

@@ -2,5 +2,6 @@
   <Folder Name="/src/">
     <Project Path="src/IllumiDl.Cli/IllumiDl.Cli.csproj" />
     <Project Path="src/IllumiDl.Core/IllumiDl.Core.csproj" />
+    <Project Path="src/IllumiDl.Web/IllumiDl.Web.csproj" />
   </Folder>
 </Solution>

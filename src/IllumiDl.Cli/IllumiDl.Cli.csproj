@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\IllumiDl.Core\IllumiDl.Core.csproj" />
+    <ProjectReference Include="..\IllumiDl.Web\IllumiDl.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,6 +16,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>illumi-dl</AssemblyName>
     <RootNamespace>IllumiDl.Cli</RootNamespace>
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
 </Project>

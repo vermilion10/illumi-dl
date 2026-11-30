@@ -13,9 +13,15 @@ public sealed record AlbumSummary(
     int LockedWhispersWithHash,
     IReadOnlyList<string> WhisperFields);
 
-/// <summary> reads every character album and records card, costume and whisper hashes, saving after each character </summary>
+/// <summary>
+/// reads every character album, records card, costume and whisper hashes, and keeps the raw album in
+/// <c>data/albums/&lt;id&gt;.json</c>, saving after each character
+/// </summary>
 public sealed class AlbumCrawler(GameApiClient client, CardHashes store, string dataRoot, Action<string> log)
 {
+    /// <summary> folder under the data root holding each raw album, the source of card, story and voice names </summary>
+    public const string AlbumDirectory = "albums";
+
     public async Task<IReadOnlyList<AlbumSummary>> RunAsync(
         IReadOnlySet<string>? only, bool refresh, TimeSpan delay, CancellationToken cancellationToken)
     {
@@ -48,6 +54,20 @@ public sealed class AlbumCrawler(GameApiClient client, CardHashes store, string 
             {
                 throw new InvalidOperationException(
                     $"Album for character {id} failed: HTTP {album.StatusCode}, code {album.ErrorCode}. Progress so far is saved.");
+            }
+
+            // The album also carries the names the CDN lacks: card titles, story titles, voice titles and the profile.
+            {
+                var albums = Path.Combine(dataRoot, AlbumDirectory);
+                Directory.CreateDirectory(albums);
+                await File.WriteAllTextAsync(
+                    Path.Combine(albums, $"{id}.json"),
+                    album.Body.ToJsonString(new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true,
+                        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                    }),
+                    cancellationToken);
             }
 
             var (hashes, summary) = Read(id, album.Body);
