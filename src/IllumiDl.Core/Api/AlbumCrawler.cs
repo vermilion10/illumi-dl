@@ -37,6 +37,14 @@ public sealed class AlbumCrawler(GameApiClient client, CardHashes store, string 
             .Where(id => only is null || only.Contains(Normalize(id)))
             .ToList();
 
+        // album/top leaves out characters the album still serves, such as the non-idol character 091 and collaboration idols (8xx).
+        // Ids named on the command line, or known from the story scripts in names.json, are requested as well.
+        var extra = (only ?? Naming.NameIndex.Load(dataRoot).Characters.Keys.Select(Normalize))
+            .Where(id => !characters.Any(listed => Normalize(listed) == id))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        characters.AddRange(extra);
+
         log($"Album lists {top.Body?["characters"]?.AsArray().Count ?? 0} characters; {characters.Count} selected");
 
         var summaries = new List<AlbumSummary>();

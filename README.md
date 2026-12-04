@@ -127,6 +127,11 @@ saved after each character, so an interrupted run resumes where it stopped;
 `--refresh` reads recorded characters again. Requests go out one at a time, with
 `--delay` milliseconds (default 1000) between albums.
 
+The album list in the game leaves out one non-idol character (091) and the
+collaboration idols (801 to 804), although their albums can still be read. `albums`
+also requests every character in `data/names.json`, and `--characters` accepts ids
+the list does not show.
+
 The request codec is the game's own `request_hash` module. `albums` downloads it
 from the game site on first use, caches it under `data/client/`, and runs it with
 [Jint](https://github.com/sebastienros/jint).
